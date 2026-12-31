@@ -57,6 +57,17 @@
 
 26.x 起 Mojang 改用年份版本号，26.1 → 26.4 之间资源包/数据包格式号与 API 都有变动，因此每个 Minecraft 版本需要各自编译一次；本仓库默认配置锁定 26.4.1，切版本时改 `fabric/gradle.properties`（`minecraft_version`、`fabric_api_version`）与 `forge/gradle.properties`（`minecraft_version`、`forge_version`、`minecraft_version_range`），并重新跑一次自检。
 
+## 下载
+
+成品 jar 见 [Releases](https://github.com/bainano/Minecraft-Mod-moreshears/releases)：
+
+| 文件 | 适用 |
+| --- | --- |
+| `moreshears-1.0.0.jar` | Fabric |
+| `moreshears-forge-1.0.0.jar` | Forge |
+
+放进 `mods/` 即可，客户端与服务端装同一个文件。
+
 ## 自检
 
 两个加载器都内置了一条服务端指令，用来回归验证（无需进入游戏）：
