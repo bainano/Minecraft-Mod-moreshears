@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "moreshears",
+  "version": "${version}",
+  "name": "更多剪刀",
+  "description": "用木板、石头和各种矿物做出不同材质的剪刀：配方与原版铁剪刀一致，功能与原版一致，只是耐久度各有高低。",
+  "authors": [
+    "bainano"
+  ],
+  "contact": {
+    "homepage": "https://github.com/bainano/Minecraft-Mod-moreshears"
+  },
+  "license": "MIT",
+  "icon": "assets/moreshears/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.bainano.moreshears.MoreShears"
+    ]
+  },
+  "mixins": [
+    "moreshears.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

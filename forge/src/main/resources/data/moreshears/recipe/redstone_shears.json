@@ -1,0 +1,10 @@
+{
+  "type": "moreshears:shears_crafting",
+  "category": "equipment",
+  "ingredient": "minecraft:redstone",
+  "different_ingredients": false,
+  "result": {
+    "id": "moreshears:redstone_shears",
+    "count": 1
+  }
+}

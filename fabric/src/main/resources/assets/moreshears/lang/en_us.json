@@ -1,0 +1,15 @@
+{
+  "item.moreshears.wooden_shears": "Wooden Shears",
+  "item.moreshears.stone_shears": "Stone Shears",
+  "item.moreshears.coal_shears": "Coal Shears",
+  "item.moreshears.copper_shears": "Copper Shears",
+  "item.moreshears.gold_shears": "Golden Shears",
+  "item.moreshears.redstone_shears": "Redstone Shears",
+  "item.moreshears.lapis_shears": "Lapis Shears",
+  "item.moreshears.quartz_shears": "Quartz Shears",
+  "item.moreshears.amethyst_shears": "Amethyst Shears",
+  "item.moreshears.emerald_shears": "Emerald Shears",
+  "item.moreshears.diamond_shears": "Diamond Shears",
+  "item.moreshears.netherite_shears": "Netherite Shears",
+  "tag.item.moreshears.shears_materials.stone": "Stone Shears Materials"
+}

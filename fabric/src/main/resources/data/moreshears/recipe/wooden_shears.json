@@ -1,0 +1,10 @@
+{
+  "type": "moreshears:shears_crafting",
+  "category": "equipment",
+  "ingredient": "#minecraft:planks",
+  "different_ingredients": true,
+  "result": {
+    "id": "moreshears:wooden_shears",
+    "count": 1
+  }
+}

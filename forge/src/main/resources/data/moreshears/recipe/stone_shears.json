@@ -1,0 +1,10 @@
+{
+  "type": "moreshears:shears_crafting",
+  "category": "equipment",
+  "ingredient": "#moreshears:shears_materials/stone",
+  "different_ingredients": true,
+  "result": {
+    "id": "moreshears:stone_shears",
+    "count": 1
+  }
+}

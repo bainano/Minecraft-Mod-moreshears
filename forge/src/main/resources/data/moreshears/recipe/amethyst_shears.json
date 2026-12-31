@@ -1,0 +1,10 @@
+{
+  "type": "moreshears:shears_crafting",
+  "category": "equipment",
+  "ingredient": "minecraft:amethyst_shard",
+  "different_ingredients": false,
+  "result": {
+    "id": "moreshears:amethyst_shears",
+    "count": 1
+  }
+}

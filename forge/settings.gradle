@@ -1,0 +1,15 @@
+pluginManagement {
+    repositories {
+        // maven.minecraftforge.net 在本机不可达，走官方 files 镜像与 BMCLAPI 镜像
+        maven { name = 'ForgeMaven'; url = 'https://files.minecraftforge.net/maven' }
+        maven { name = 'BMCLAPI'; url = 'https://bmclapi2.bangbang93.com/maven' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'moreshears-forge'
