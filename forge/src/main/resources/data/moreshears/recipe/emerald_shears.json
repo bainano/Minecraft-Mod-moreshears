@@ -1,7 +1,13 @@
 {
   "type": "moreshears:shears_crafting",
   "category": "equipment",
-  "ingredient": "minecraft:emerald",
+  "key": {
+    "#": "minecraft:emerald"
+  },
+  "pattern": [
+    "# ",
+    " #"
+  ],
   "different_ingredients": false,
   "result": {
     "id": "moreshears:emerald_shears",

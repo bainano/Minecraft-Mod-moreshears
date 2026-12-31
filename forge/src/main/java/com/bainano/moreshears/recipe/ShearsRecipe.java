@@ -1,8 +1,5 @@
 package com.bainano.moreshears.recipe;
 
-import java.util.List;
-import java.util.Optional;
-
 import com.bainano.moreshears.MoreShears;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -12,18 +9,12 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.NormalCraftingRecipe;
-import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
-import net.minecraft.world.item.crafting.display.RecipeDisplay;
-import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
-import net.minecraft.world.item.crafting.display.SlotDisplay;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.ShapedRecipePattern;
 import net.minecraft.world.level.Level;
 
 /**
@@ -34,118 +25,102 @@ import net.minecraft.world.level.Level;
  *   # .
  * </pre>
  *
- * <p>和原版 {@link net.minecraft.world.item.crafting.ShapedRecipe} 的区别只有两点：
+ * <p>直接<b>继承原版 {@link ShapedRecipe}</b>，只是多一个 {@code different_ingredients} 开关：
  * <ol>
- *   <li>两格允许来自同一个物品标签（例如木板、石头），</li>
+ *   <li>两格可以来自同一个物品标签（木板、石头），</li>
  *   <li>{@code different_ingredients} 为 true 时，两格必须是<b>不同</b>的物品
  *       （“任意两种不同类型的木板”）。</li>
  * </ol>
  *
- * <p>匹配时两种斜向都接受（原版的镜像由 {@code ShapedRecipePattern} 内的对称判断处理），
- * 因此左斜、右斜都能合成。
+ * <p>必须是有序配方（{@code ShapedRecipe}）而不是自定义的普通配方，否则配方书（recipe book）
+ * 无法知道这是 2×2 的图案，会按“整格一排”把材料摆到同一行上（{@code PlaceRecipeHelper}
+ * 只对 {@code ShapedRecipe} 取图案宽高）。
+ *
+ * <p>匹配依旧走原版的 {@link ShapedRecipePattern}，镜像由图案自身的对称判断处理，
+ * 所以左斜、右斜都能合成。
  */
-public class ShearsRecipe extends NormalCraftingRecipe {
+public class ShearsRecipe extends ShapedRecipe {
 
 	public static final MapCodec<ShearsRecipe> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
 		Recipe.CommonInfo.MAP_CODEC.forGetter(recipe -> recipe.commonInfo),
 		CraftingRecipe.CraftingBookInfo.MAP_CODEC.forGetter(recipe -> recipe.bookInfo),
-		Ingredient.CODEC.fieldOf("ingredient").forGetter(recipe -> recipe.ingredient),
-		Codec.BOOL.optionalFieldOf("different_ingredients", false).forGetter(recipe -> recipe.differentIngredients),
-		ItemStackTemplate.CODEC.fieldOf("result").forGetter(recipe -> recipe.result)
+		ShapedRecipePattern.MAP_CODEC.forGetter(ShearsRecipe::pattern),
+		Codec.BOOL.optionalFieldOf("different_ingredients", false).forGetter(ShearsRecipe::requiresDifferentIngredients),
+		ItemStackTemplate.CODEC.fieldOf("result").forGetter(ShearsRecipe::resultTemplate)
 	).apply(instance, ShearsRecipe::new));
 
 	@SuppressWarnings("deprecation")
 	public static final StreamCodec<RegistryFriendlyByteBuf, ShearsRecipe> STREAM_CODEC = StreamCodec.composite(
 		Recipe.CommonInfo.STREAM_CODEC, recipe -> recipe.commonInfo,
 		CraftingRecipe.CraftingBookInfo.STREAM_CODEC, recipe -> recipe.bookInfo,
-		Ingredient.CONTENTS_STREAM_CODEC, recipe -> recipe.ingredient,
-		ByteBufCodecs.BOOL, recipe -> recipe.differentIngredients,
-		ItemStackTemplate.STREAM_CODEC, recipe -> recipe.result,
+		ShapedRecipePattern.STREAM_CODEC, ShearsRecipe::pattern,
+		ByteBufCodecs.BOOL, ShearsRecipe::requiresDifferentIngredients,
+		ItemStackTemplate.STREAM_CODEC, ShearsRecipe::resultTemplate,
 		ShearsRecipe::new
 	);
 
-	private final Ingredient ingredient;
+	private final ShapedRecipePattern pattern;
 	private final boolean differentIngredients;
 	private final ItemStackTemplate result;
 
 	public ShearsRecipe(
 		final Recipe.CommonInfo commonInfo,
 		final CraftingRecipe.CraftingBookInfo bookInfo,
-		final Ingredient ingredient,
+		final ShapedRecipePattern pattern,
 		final boolean differentIngredients,
 		final ItemStackTemplate result
 	) {
-		super(commonInfo, bookInfo);
-		this.ingredient = ingredient;
+		super(commonInfo, bookInfo, pattern, result);
+		this.pattern = pattern;
 		this.differentIngredients = differentIngredients;
 		this.result = result;
 	}
 
+	/**
+	 * {@link ShapedRecipe#getSerializer()} 的返回类型被写死成 {@code RecipeSerializer<ShapedRecipe>}，
+	 * 泛型不协变，这里只能收窄转换回自己的序列化器（配方类型 id 仍是 {@code moreshears:shears_crafting}）。
+	 */
+	@SuppressWarnings("unchecked")
 	@Override
-	public RecipeSerializer<ShearsRecipe> getSerializer() {
-		return MoreShears.SHEARS_RECIPE_SERIALIZER;
+	public RecipeSerializer<ShapedRecipe> getSerializer() {
+		return (RecipeSerializer<ShapedRecipe>) (RecipeSerializer<?>) MoreShears.SHEARS_RECIPE_SERIALIZER;
 	}
 
 	@Override
 	public boolean matches(final CraftingInput input, final Level level) {
-		// 输入已被 CraftingInput 归一化到非空格子的最小包围盒，剪刀配方只可能是 2x2 且恰好 2 个材料
-		if (input.ingredientCount() != 2 || input.width() != 2 || input.height() != 2) {
+		// 图案本身（2x2、斜放、两格都有材料、镜像）交给原版判定
+		if (!super.matches(input, level)) {
 			return false;
 		}
 
-		return this.matchesDiagonal(input, false) || this.matchesDiagonal(input, true);
+		return !this.differentIngredients || this.inputsDiffer(input);
 	}
 
-	/** {@code flipped} 为 true 时检查 "/" 方向，否则检查 "\" 方向。 */
-	private boolean matchesDiagonal(final CraftingInput input, final boolean flipped) {
-		ItemStack first = flipped ? input.getItem(0, 0) : input.getItem(1, 0);
-		ItemStack second = flipped ? input.getItem(1, 1) : input.getItem(0, 1);
-		if (first.isEmpty() || second.isEmpty()) {
-			return false;
+	/** 网格里恰好两个材料，且不是同一种物品。 */
+	private boolean inputsDiffer(final CraftingInput input) {
+		ItemStack first = ItemStack.EMPTY;
+		ItemStack second = ItemStack.EMPTY;
+
+		for (int slot = 0; slot < input.size(); slot++) {
+			ItemStack stack = input.getItem(slot);
+			if (stack.isEmpty()) {
+				continue;
+			}
+
+			if (first.isEmpty()) {
+				first = stack;
+			} else if (second.isEmpty()) {
+				second = stack;
+			} else {
+				return false;
+			}
 		}
 
-		if (!this.ingredient.test(first) || !this.ingredient.test(second)) {
-			return false;
-		}
-
-		return !this.differentIngredients || !ItemStack.isSameItem(first, second);
+		return !first.isEmpty() && !second.isEmpty() && !ItemStack.isSameItem(first, second);
 	}
 
-	@Override
-	public ItemStack assemble(final CraftingInput input) {
-		return this.result.create();
-	}
-
-	@Override
-	protected PlacementInfo createPlacementInfo() {
-		return PlacementInfo.createFromOptionals(List.of(
-			Optional.empty(),
-			Optional.of(this.ingredient),
-			Optional.of(this.ingredient),
-			Optional.empty()
-		));
-	}
-
-	@Override
-	public List<RecipeDisplay> display() {
-		List<SlotDisplay> ingredients = List.of(
-			SlotDisplay.Empty.INSTANCE,
-			this.ingredient.display(),
-			this.ingredient.display(),
-			SlotDisplay.Empty.INSTANCE
-		);
-		return List.of(new ShapedCraftingRecipeDisplay(
-			2,
-			2,
-			ingredients,
-			new SlotDisplay.ItemStackSlotDisplay(this.result),
-			new SlotDisplay.ItemSlotDisplay(Items.CRAFTING_TABLE)
-		));
-	}
-
-	/** 供自检使用的材料判定。 */
-	public Ingredient ingredient() {
-		return this.ingredient;
+	public ShapedRecipePattern pattern() {
+		return this.pattern;
 	}
 
 	public boolean requiresDifferentIngredients() {

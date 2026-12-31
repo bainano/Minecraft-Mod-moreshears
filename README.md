@@ -37,7 +37,7 @@
 * **木板 / 石头**：材料来自物品标签（`#minecraft:planks` 与 `#moreshears:shears_materials/stone`），标签内任意两种**不同**材料即可；同种材料、横着放都合不出来。
 * **矿物**：每种矿物各有一把独立剪刀，必须用同一种矿物的两个材料（铜锭 + 钻石合不出剪刀）。
 * 石头类材料包含原石、圆石、深板岩、凝灰岩、花岗岩、闪长岩、安山岩、黑石、玄武岩、下界岩、末地石等 21 种方块。
-* 实现上是一个自定义配方类型 `moreshears:shears_crafting`，它继承原版的有序配方逻辑，只多了一个 `different_ingredients` 开关；原版 `minecraft:shears` 配方未被改动。
+* 实现上是一个自定义配方类型 `moreshears:shears_crafting`，它**直接继承原版 `ShapedRecipe`**，只多了一个 `different_ingredients` 开关；配方 JSON 用原版的有序写法（`key` + `pattern`），因此配方书点一下就能按 2×2 斜放摆出来。原版 `minecraft:shears` 配方未被改动。
 
 ## 与原版剪刀一致的行为
 
@@ -63,8 +63,8 @@
 
 | 文件 | 适用 |
 | --- | --- |
-| `moreshears-1.0.0.jar` | Fabric |
-| `moreshears-forge-1.0.0.jar` | Forge |
+| `moreshears-1.0.1.jar` | Fabric |
+| `moreshears-forge-1.0.1.jar` | Forge |
 
 放进 `mods/` 即可，客户端与服务端装同一个文件。
 
@@ -76,11 +76,13 @@
 /moreshears selftest
 ```
 
-它会在专用服务器上跑完整一轮检查，当前 1276 项全部通过：
+它会在专用服务器上跑完整一轮检查，当前 1316 项全部通过：
 
 * 配方正例：每种材料的**全部组合** × 两种斜向，核对产物 ID；
 * 配方负例：同种材料、两块木板横放、铜锭 + 钻石混搭，都必须合不出剪刀；
 * 原版兼容：铁剪刀仍是两撮铁锭斜放出剪刀；`圆石 + 闪长岩` 仍按原版产出安山岩（原版优先，不抢原版配方）；
+* 配方书摆放：对每种材质跑一遍原版的 `PlaceRecipeHelper`，核对点击配方后材料确实落在 2×2 的两个对角格（而不是被摆成一横排）；
+* 真实界面合成：真的开一个背包 2×2 与合成台 3×3 界面，把材料放进格子，核对结果格出现对应剪刀；
 * 物品属性：耐久度、`minecraft:tool`、发射器行为与原版剪刀一致，剪刀动作齐全；
 * 实际使用：拿每把剪刀真的剪一只羊、雕一个南瓜，并核对只消耗 1 点耐久。
 
@@ -91,11 +93,11 @@
 ```bash
 # Fabric
 cd fabric
-./gradlew build          # 产物：fabric/build/libs/moreshears-1.0.0.jar
+./gradlew build          # 产物：fabric/build/libs/moreshears-1.0.1.jar
 
 # Forge
 cd forge
-./gradlew build          # 产物：forge/build/libs/moreshears-forge-1.0.0.jar
+./gradlew build          # 产物：forge/build/libs/moreshears-forge-1.0.1.jar
 ```
 
 `forge` 的构建依赖 ForgeGradle 7 的 Mavenizer，首次构建会下载并反编译 Minecraft，耗时较长。

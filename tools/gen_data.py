@@ -87,11 +87,12 @@ def generate(resources: str, loader: str = "fabric") -> None:
             "textures": {"layer0": f"{MOD_ID}:item/{item_id}"},
         })
 
-        # 配方：两种材料斜放，和原版铁剪刀同构
+        # 配方：两种材料斜放，和原版铁剪刀同构（有序配方，配方书才能按 2x2 斜放摆放）
         write_json(os.path.join(resources, "data", MOD_ID, "recipe", f"{item_id}.json"), {
             "type": f"{MOD_ID}:shears_crafting",
             "category": "equipment",
-            "ingredient": ingredient,
+            "key": {"#": ingredient},
+            "pattern": ["# ", " #"],
             "different_ingredients": different,
             "result": {"id": f"{MOD_ID}:{item_id}", "count": 1},
         })

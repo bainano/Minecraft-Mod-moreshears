@@ -1,7 +1,13 @@
 {
   "type": "moreshears:shears_crafting",
   "category": "equipment",
-  "ingredient": "minecraft:copper_ingot",
+  "key": {
+    "#": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "# ",
+    " #"
+  ],
   "different_ingredients": false,
   "result": {
     "id": "moreshears:copper_shears",

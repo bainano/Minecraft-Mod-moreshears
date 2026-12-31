@@ -1,7 +1,13 @@
 {
   "type": "moreshears:shears_crafting",
   "category": "equipment",
-  "ingredient": "minecraft:diamond",
+  "key": {
+    "#": "minecraft:diamond"
+  },
+  "pattern": [
+    "# ",
+    " #"
+  ],
   "different_ingredients": false,
   "result": {
     "id": "moreshears:diamond_shears",

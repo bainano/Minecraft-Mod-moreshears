@@ -10,6 +10,7 @@ import java.util.UUID;
 import com.bainano.moreshears.MoreShears;
 import com.bainano.moreshears.ShearsMaterial;
 import com.bainano.moreshears.item.MaterialShearsItem;
+import com.bainano.moreshears.recipe.ShearsRecipe;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -21,6 +22,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.recipebook.PlaceRecipeHelper;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,6 +33,10 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -37,6 +44,7 @@ import net.minecraft.world.item.ShearsItem;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -78,13 +86,15 @@ public final class SelfTestCommand {
 		checks += checkMaterialRecipes(recipes, level, failures);
 		checks += checkNegativeCases(recipes, level, failures);
 		checks += checkVanillaCompatibility(recipes, level, failures);
+		checks += checkRecipeBookPlacement(recipes, failures);
+		checks += checkMenuCrafting(level, origin, failures);
 		checks += checkItems(failures);
 		checks += checkRealUsage(level, origin, failures);
 
 		if (failures.isEmpty()) {
 			int passed = checks;
 			source.sendSuccess(() -> Component.literal(
-				"[More Shears] 自检通过：" + passed + " 项检查全部成功（配方 / 负例 / 原版兼容 / 物品属性 / 剪羊毛 / 雕南瓜）"
+				"[More Shears] 自检通过：" + passed + " 项检查全部成功（配方 / 负例 / 原版兼容 / 配方书摆放 / 真实界面合成 / 物品属性 / 剪羊毛 / 雕南瓜）"
 			), false);
 			return passed;
 		}
@@ -236,6 +246,161 @@ public final class SelfTestCommand {
 		}
 
 		return checks;
+	}
+
+	// ---------------------------------------------------------------- 配方书摆放
+
+	/**
+	 * 配方书点击配方后，材料必须被摆成 2x2 的斜放。
+	 *
+	 * <p>{@link PlaceRecipeHelper} 只对 {@code ShapedRecipe} 取图案宽高，其它配方一律按“整格一排”处理，
+	 * 表现出来就是两格材料横在头一行——这正是 1.0.0 的问题。
+	 */
+	private static int checkRecipeBookPlacement(final RecipeManager recipes, final List<String> failures) {
+		int checks = 0;
+
+		for (ShearsMaterial material : ShearsMaterial.ALL) {
+			checks++;
+			ResourceKey<Recipe<?>> key = ResourceKey.create(Registries.RECIPE, MoreShears.id(material.id()));
+			Optional<RecipeHolder<?>> holder = recipes.byKey(key);
+			if (holder.isEmpty()) {
+				failures.add("配方缺失：" + material.id());
+				continue;
+			}
+
+			Recipe<?> recipe = holder.get().value();
+			if (!(recipe instanceof ShearsRecipe shearsRecipe)) {
+				failures.add("配方不是 ShearsRecipe：" + material.id());
+				continue;
+			}
+
+			if (shearsRecipe.getWidth() != 2 || shearsRecipe.getHeight() != 2) {
+				failures.add("配方图案不是 2x2：" + material.id());
+				continue;
+			}
+
+			List<int[]> placed = new ArrayList<>();
+			PlaceRecipeHelper.placeRecipe(
+				3,
+				3,
+				recipe,
+				recipe.placementInfo().slotsToIngredientIndex(),
+				(ingredientIndex, gridIndex, gridXPos, gridYPos) -> {
+					if (ingredientIndex != -1) {
+						placed.add(new int[] {gridXPos, gridYPos});
+					}
+				}
+			);
+
+			checks++;
+			if (placed.size() != 2) {
+				failures.add(String.format("配方书应摆 2 格材料，实际 %d 格（%s）", placed.size(), material.id()));
+				continue;
+			}
+
+			int[] first = placed.get(0);
+			int[] second = placed.get(1);
+			if (Math.abs(first[0] - second[0]) != 1 || Math.abs(first[1] - second[1]) != 1) {
+				failures.add(String.format(
+					"配方书把材料摆成了横排/竖排（%s）：(%d,%d) 与 (%d,%d)",
+					material.id(), first[0], first[1], second[0], second[1]
+				));
+			}
+		}
+
+		return checks;
+	}
+
+	// ---------------------------------------------------------------- 真实界面合成
+
+	/**
+	 * 真的开一个合成界面，把材料摆进格子，看结果格出不出东西。
+	 *
+	 * <p>这条路径和玩家点背包 2x2 / 合成台 3x3 完全一致：
+	 * {@code Slot#set -> Container#setChanged -> CraftingMenu.slotChangedCraftingGrid -> getRecipeFor -> assemble}。
+	 */
+	private static int checkMenuCrafting(final ServerLevel level, final BlockPos origin, final List<String> failures) {
+		int checks = 0;
+		ServerPlayer player = new ServerPlayer(
+			level.getServer(),
+			level,
+			new GameProfile(UUID.nameUUIDFromBytes("moreshears-selftest-menu".getBytes()), "MoreShearsMenuTest"),
+			ClientInformation.createDefault()
+		);
+
+		for (ShearsMaterial material : ShearsMaterial.ALL) {
+			Item expected = MoreShears.item(material.id());
+			List<Item> candidates = candidatesOf(material, failures);
+			if (expected == null || candidates == null) {
+				continue;
+			}
+
+			Item first = candidates.getFirst();
+			Item second = material.differentIngredients() && candidates.size() > 1
+				? candidates.get(1)
+				: first;
+
+			// 背包里的 2x2
+			checks++;
+			InventoryMenu inventoryMenu = new InventoryMenu(player.getInventory(), true, player);
+			List<Slot> grid2 = inventoryMenu.getInputGridSlots();
+			placeDiagonal(grid2, 2, first, second);
+			ItemStack inventoryResult = inventoryMenu.getResultSlot().getItem().copy();
+			clearGrid(grid2);
+			if (inventoryResult.isEmpty() || inventoryResult.getItem() != expected) {
+				failures.add(String.format(
+					"背包 2x2 合成失败：%s + %s 应产出 %s，结果格实际 %s",
+					idOf(first), idOf(second), idOf(expected),
+					inventoryResult.isEmpty() ? "空" : idOf(inventoryResult.getItem())
+				));
+			}
+
+			// 合成台 3x3：必须给真实方块坐标，否则 slotsChanged 里的 access.execute 不会执行
+			checks++;
+			CraftingMenu tableMenu = new CraftingMenu(1, player.getInventory(), ContainerLevelAccess.create(level, origin));
+			List<Slot> grid3 = tableMenu.getInputGridSlots();
+			placeDiagonal(grid3, 3, first, second);
+			ItemStack tableResult = tableMenu.getResultSlot().getItem().copy();
+			clearGrid(grid3);
+			if (tableResult.isEmpty() || tableResult.getItem() != expected) {
+				failures.add(String.format(
+					"合成台 3x3 合成失败：%s + %s 应产出 %s，结果格实际 %s",
+					idOf(first), idOf(second), idOf(expected),
+					tableResult.isEmpty() ? "空" : idOf(tableResult.getItem())
+				));
+			}
+		}
+
+		return checks;
+	}
+
+	/** 把两个材料按 “\\” 斜向放进 (0,0) 与 (1,1)。 */
+	private static void placeDiagonal(final List<Slot> grid, final int width, final Item first, final Item second) {
+		clearGrid(grid);
+		setSlot(grid.get(0), new ItemStack(first));
+		setSlot(grid.get(width + 1), new ItemStack(second));
+	}
+
+	/**
+	 * 往格子里放东西，触发原版的重算逻辑。
+	 *
+	 * <p>合成台在算出结果之后会给客户端发包，自检用的假玩家在部分加载器上并没有网络连接；
+	 * 那个空指针发生在结果已经写进结果格之后，吞掉即可（真的算错会表现为结果格为空，不会被漏掉）。
+	 */
+	private static void setSlot(final Slot slot, final ItemStack stack) {
+		try {
+			slot.set(stack);
+		} catch (NullPointerException ignored) {
+			// see javadoc
+		}
+	}
+
+	private static void clearGrid(final List<Slot> grid) {
+		for (Slot slot : grid) {
+			if (!slot.getItem().isEmpty()) {
+				setSlot(slot, ItemStack.EMPTY);
+			}
+		}
 	}
 
 	// ---------------------------------------------------------------- 物品属性
