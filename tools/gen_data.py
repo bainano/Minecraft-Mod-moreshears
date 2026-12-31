@@ -6,7 +6,7 @@
 
 用法：
     python tools/gen_data.py --resources src/main/resources --loader fabric
-    python tools/gen_data.py --resources ..\MoreShears-Forge\src\main\resources --loader forge
+    python tools/gen_data.py --resources ../MoreShears-Forge/src/main/resources --loader forge
 
 两个加载器生成的资源几乎一样，只有两处差异（见 ``--loader``）：
   · Fabric 版需要自己覆盖 ``minecraft:tool/can_shear`` 战利品谓词，
@@ -27,10 +27,8 @@ SUPPORTED_FORMATS = [104, 129]  # 26.4.1 资源包/数据包主版本号
 MATERIALS = {
     "wooden_shears": ("Wooden Shears", "木板剪刀", 118, "#minecraft:planks", True),
     "stone_shears": ("Stone Shears", "石剪刀", 156, "#moreshears:shears_materials/stone", True),
-    "coal_shears": ("Coal Shears", "煤炭剪刀", 96, "minecraft:coal", False),
     "copper_shears": ("Copper Shears", "铜剪刀", 190, "minecraft:copper_ingot", False),
     "gold_shears": ("Golden Shears", "金剪刀", 64, "minecraft:gold_ingot", False),
-    "redstone_shears": ("Redstone Shears", "红石剪刀", 168, "minecraft:redstone", False),
     "lapis_shears": ("Lapis Shears", "青金石剪刀", 208, "minecraft:lapis_lazuli", False),
     "quartz_shears": ("Quartz Shears", "石英剪刀", 224, "minecraft:quartz", False),
     "amethyst_shears": ("Amethyst Shears", "紫水晶剪刀", 320, "minecraft:amethyst_shard", False),

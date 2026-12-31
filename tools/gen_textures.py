@@ -43,11 +43,6 @@ MATERIALS = {
         ["7d7d7d", "666666", "4f4f4f", "3a3a3a"],
         {(3, 10): "a8a8a8", (13, 5): "a8a8a8"},
     ),
-    "coal_shears": (
-        ["5a5a5c", "3a3a3c", "26262a", "131316"],
-        ["2e2e30", "1f1f22", "151517", "0c0c0e"],
-        {(9, 4): "6d6d70"},
-    ),
     "copper_shears": (
         ["fc9982", "e77c56", "c15a36", "6d3421"],
         ["9c4e31", "8a4526", "6d3421", "4a2210"],
@@ -57,11 +52,6 @@ MATERIALS = {
         ["fdf55f", "fad64a", "dc9613", "8b5a00"],
         ["b26411", "9a530f", "7d3f08", "5c2c05"],
         {(10, 3): "fffbc0"},
-    ),
-    "redstone_shears": (
-        ["ff4a3d", "c41818", "8a0f0f", "4a0500"],
-        ["720000", "5c0700", "410500", "2d0000"],
-        {(6, 6): "ff8f85"},
     ),
     "lapis_shears": (
         ["5a82e2", "345ec3", "1c53a8", "052463"],
@@ -131,6 +121,7 @@ def main():
     parser.add_argument("--ref", required=True, help="原版 shears.png 路径")
     parser.add_argument("--out", required=True, help="输出贴图目录")
     parser.add_argument("--preview", default=None, help="可选：拼一张预览大图")
+    parser.add_argument("--docs", default=None, help="可选：把每张贴图放大后另存一份到该目录，供 README / Release 说明引用")
     args = parser.parse_args()
 
     if not os.path.isfile(args.ref):
@@ -141,14 +132,26 @@ def main():
         sys.exit(f"原版剪刀贴图应为 16x16，实际 {base.size}")
 
     os.makedirs(args.out, exist_ok=True)
+    if args.docs:
+        os.makedirs(args.docs, exist_ok=True)
+
     # 预览图用透明底，方便直接放进 README（深浅主题都不会糊一层底色）
+    columns = 5
+    rows = (len(MATERIALS) + columns - 1) // columns
     cell, gap = 16, 4
-    preview = Image.new("RGBA", (6 * cell + 5 * gap, 2 * cell + gap), (0, 0, 0, 0))
+    preview = Image.new(
+        "RGBA",
+        (columns * cell + (columns - 1) * gap, rows * cell + (rows - 1) * gap),
+        (0, 0, 0, 0),
+    )
     for index, (item_id, (blade, grip, accents)) in enumerate(MATERIALS.items()):
         mapping = build_palette(blade, grip)
         tex = recolor(base, mapping, accents)
         tex.save(os.path.join(args.out, f"{item_id}.png"))
-        preview.paste(tex, ((index % 6) * (cell + gap), (index // 6) * (cell + gap)), tex)
+        preview.paste(tex, ((index % columns) * (cell + gap), (index // columns) * (cell + gap)), tex)
+        if args.docs:
+            # 16x16 直接贴进说明书会糊成一团，放大 6 倍保留像素边缘
+            tex.resize((cell * 6, cell * 6), Image.NEAREST).save(os.path.join(args.docs, f"{item_id}.png"))
         print(f"写入 {item_id}.png")
 
     if args.preview:
